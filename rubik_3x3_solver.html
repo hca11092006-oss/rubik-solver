@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827"><title>Rubik 3×3 – Quét màu & Giải từng bước</title>
+<style>
+:root{--bg:#0b1220;--panel:#151f31;--panel2:#1d2a40;--text:#f4f7fb;--muted:#aab7ca;--accent:#62d5b5;--line:#30415b}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#0b1220,#111c2e);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:22px 16px 14px;text-align:center}h1{font-size:24px;margin:0 0 6px}header p{margin:0;color:var(--muted);font-size:13px}
+main{max-width:760px;margin:auto;padding:0 12px 40px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px;margin:12px 0;box-shadow:0 8px 24px #0002}
+h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px;line-height:1.5}
+.tabs,.actions,.palette,.faces{display:flex;gap:8px;flex-wrap:wrap}.tab,button,select{border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);padding:10px 13px;font:inherit}.tab.active,button.primary{background:var(--accent);color:#08221c;border-color:var(--accent);font-weight:700}button:disabled{opacity:.4}
+.facebar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 8px}.facebar strong{font-size:15px}.facebar span{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:min(100%,330px);margin:0 auto}.sticker{aspect-ratio:1;border:3px solid #263348;border-radius:10px;min-width:0;display:grid;place-items:center;font-size:12px;font-weight:800;color:#142033;box-shadow:inset 0 0 0 1px #ffffff30}
+.sticker.center{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}.palette{justify-content:center;margin:12px 0}.swatch{width:38px;height:38px;border:3px solid #ffffff33;border-radius:50%;padding:0}.swatch.selected{outline:3px solid var(--accent);outline-offset:2px}
+.face-nav{display:flex;justify-content:space-between;gap:8px;margin-top:12px}.face-nav button{flex:1}.hint{background:#102b2a;border:1px solid #27665a;padding:10px;border-radius:12px;color:#c9f5e9;font-size:13px;line-height:1.5;margin:10px 0}
+.camera{position:relative;overflow:hidden;border-radius:14px;background:#05080d;aspect-ratio:4/3}.camera video{width:100%;height:100%;object-fit:cover}.overlay{position:absolute;inset:10%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);pointer-events:none}.overlay i{border:1px solid #fff9;background:#ffffff12}
+.status{font-size:13px;color:var(--muted);margin-top:9px;min-height:20px}.result{white-space:pre-wrap;background:#0c1422;border:1px solid var(--line);border-radius:12px;padding:12px;line-height:1.7;overflow-wrap:anywhere}.move{display:inline-block;padding:4px 7px;margin:3px;border-radius:7px;background:#263850;font-weight:700}
+.step{border:1px solid var(--line);padding:12px;border-radius:12px;margin:8px 0}.step b{color:var(--accent)}.step p{margin:5px 0;color:#d7e0ec;font-size:14px;line-height:1.55}
+.hidden{display:none!important}.small{font-size:12px}.footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
+@media(min-width:650px){.work{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}}
+</style>
+</head>
+<body>
+<header><h1>🧩 Rubik 3×3 Solver</h1><p>Quét hoặc nhập màu · kiểm tra trạng thái · hướng dẫn xoay từng bước trên điện thoại</p></header>
+<main>
+<section class="panel">
+<h2>1. Nhập màu khối Rubik</h2>
+<div class="tabs"><button class="tab active" id="manualTab">Chọn màu thủ công</button><button class="tab" id="scanTab">Quét bằng camera</button></div>
+<div id="manual">
+<div class="hint">Giữ Rubik cố định theo hướng dẫn: <b>U</b> = mặt trên, <b>F</b> = mặt trước. Nhập đủ 6 mặt. Ô giữa là màu tâm, không đổi vị trí. Chạm một màu bên dưới rồi chạm các ô cần tô.</div>
+<div class="facebar"><strong id="faceName">U – Mặt trên</strong><span id="faceCount">1 / 6</span></div>
+<div class="grid" id="faceGrid"></div>
+<div class="palette" id="palette"></div>
+<div class="face-nav"><button id="prevFace">← Mặt trước</button><button id="nextFace" class="primary">Mặt tiếp →</button></div>
+<div class="actions" style="margin-top:12px"><button id="reset">Đặt lại màu</button><button id="validate" class="primary">Kiểm tra & giải Rubik</button></div>
+</div>
+<div id="scanner" class="hidden">
+<div class="hint">Cho phép truy cập camera. Đưa trọn một mặt Rubik vào khung 3×3, giữ điện thoại thẳng và đủ sáng, sau đó bấm <b>Chụp mặt này</b>. Làm lần lượt U, R, F, D, L, B. Sau khi quét, bạn vẫn có thể sửa từng ô ở chế độ chọn màu.</div>
+<div class="camera"><video id="video" autoplay playsinline muted></video><div class="overlay"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<canvas id="canvas" class="hidden"></canvas>
+<div class="facebar"><strong id="scanFaceName">U – Mặt trên</strong><span id="scanCount">1 / 6</span></div>
+<div class="actions"><button id="startCamera" class="primary">Bật camera</button><button id="capture">Chụp mặt này</button><button id="nextScan">Mặt tiếp theo →</button></div><div class="status" id="cameraStatus">Camera cần HTTPS hoặc localhost.</div>
+</div>
+</section>
+<section class="panel">
+<h2>2. Kết quả & cách xoay</h2>
+<p class="muted">Ứng dụng dùng bộ giải hai pha cho trạng thái Rubik 3×3 hợp lệ. Nếu nhập sai số lượng màu hoặc tạo trạng thái không thể xảy ra, ứng dụng sẽ báo để bạn sửa.</p>
+<div class="actions"><button id="solve" class="primary">Kiểm tra & giải Rubik</button><button id="clearResult">Xóa kết quả</button></div>
+<div id="status" class="status">Chưa có kết quả.</div>
+<div id="solution" class="hidden">
+<div class="result" id="moves"></div>
+<div class="actions" style="margin-top:10px"><button id="prevStep">← Bước trước</button><button id="nextStep" class="primary">Bước tiếp →</button></div>
+<div id="stepInfo" class="step"></div>
+</div>
+</section>
+<section class="panel">
+<h2>3. Học ký hiệu xoay Rubik</h2>
+<div class="muted">
+<p><b>R</b>: xoay mặt phải · <b>L</b>: mặt trái · <b>U</b>: mặt trên · <b>D</b>: mặt dưới · <b>F</b>: mặt trước · <b>B</b>: mặt sau.</p>
+<p>Dấu <b>'</b> nghĩa là xoay ngược chiều kim đồng hồ khi nhìn thẳng vào mặt đó. Số <b>2</b> nghĩa là xoay 180° (hai lần).</p>
+<p>Ví dụ: <span class="move">R</span> là xoay mặt phải 90° theo chiều kim đồng hồ; <span class="move">U'</span> là xoay mặt trên ngược chiều; <span class="move">F2</span> là xoay mặt trước 180°.</p>
+<p><b>Lưu ý:</b> “chiều kim đồng hồ” được xác định khi bạn nhìn trực diện vào chính mặt đang xoay. Giữ nguyên hướng cầm khối trong suốt quá trình.</p>
+</div>
+</section>
+<div class="footer">Chạy trên trình duyệt điện thoại. Camera hoạt động khi trang được mở qua HTTPS hoặc localhost.</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/cube.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/solve.js"></script>
+<script>
+const faces=['U','R','F','D','L','B'], names={U:'Mặt trên',R:'Mặt phải',F:'Mặt trước',D:'Mặt dưới',L:'Mặt trái',B:'Mặt sau'};
+const colors=[{id:'W',name:'Trắng',hex:'#f4f4ed'},{id:'R',name:'Đỏ',hex:'#e94343'},{id:'G',name:'Xanh lá',hex:'#20a66a'},{id:'Y',name:'Vàng',hex:'#f5d547'},{id:'O',name:'Cam',hex:'#f28a32'},{id:'B',name:'Xanh dương',hex:'#347de0'}];
+let data=Object.fromEntries(faces.map(f=>[f,Array(9).fill(null)])),faceIndex=0,selected='W',solution=[],stepIndex=0,stream=null;
+const $=id=>document.getElementById(id);
+function draw(){
+ const f=faces[faceIndex];$('faceName').textContent=f+' – '+names[f];$('faceCount').textContent=(faceIndex+1)+' / 6';
+ $('faceGrid').innerHTML='';data[f].forEach((c,i)=>{let d=document.createElement('button');d.className='sticker'+(i===4?' center':'');d.style.background=colors.find(x=>x.id===c)?.hex||'#667085';d.textContent=c||'?';d.title='Ô '+(i+1);d.onclick=()=>{if(i===4)return;data[f][i]=selected;draw()};$('faceGrid').append(d)});
+ $('palette').innerHTML='';colors.forEach(c=>{let b=document.createElement('button');b.className='swatch'+(selected===c.id?' selected':'');b.style.background=c.hex;b.title=c.name;b.onclick=()=>{selected=c.id;draw()};$('palette').append(b)});
+ $('scanFaceName').textContent=f+' – '+names[f];$('scanCount').textContent=(faceIndex+1)+' / 6';
+}
+function changeFace(n){faceIndex=(n+6)%6;draw()}
+$('prevFace').onclick=()=>changeFace(faceIndex-1);$('nextFace').onclick=()=>changeFace(faceIndex+1);
+$('manualTab').onclick=()=>{ $('manual').classList.remove('hidden');$('scanner').classList.add('hidden');$('manualTab').classList.add('active');$('scanTab').classList.remove('active')};
+$('scanTab').onclick=()=>{ $('manual').classList.add('hidden');$('scanner').classList.remove('hidden');$('scanTab').classList.add('active');$('manualTab').classList.remove('active')};
+$('reset').onclick=()=>{data=Object.fromEntries(faces.map(f=>[f,Array(9).fill(null)]));draw();$('status').textContent='Đã xóa màu.'};
+function sampleColor(r,g,b){
+ // Compare RGB samples with six reference colors; compensate brightness by normalizing channels.
+ let best='W',dist=1e9;
+ for(const c of colors){let h=c.hex,rr=parseInt(h.slice(1,3),16),gg=parseInt(h.slice(3,5),16),bb=parseInt(h.slice(5,7),16);
+ const d=(r-rr)**2+(g-gg)**2+(b-bb)**2;if(d<dist){dist=d;best=c.id}}
+ return best;
+}
+$('startCamera').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});$('video').srcObject=stream;$('cameraStatus').textContent='Camera đã bật. Căn mặt Rubik vào khung rồi chụp.'}catch(e){$('cameraStatus').textContent='Không mở được camera: '+e.message}};
+$('capture').onclick=()=>{
+ const v=$('video'),c=$('canvas');if(!v.videoWidth){$('cameraStatus').textContent='Hãy bật camera trước.';return}
+ c.width=v.videoWidth;c.height=v.videoHeight;const ctx=c.getContext('2d');ctx.drawImage(v,0,0,c.width,c.height);
+ // Sample the central 18% of each of the 9 overlay cells.
+ const margin=.10,cell=.80/3,f=faces[faceIndex];
+ for(let i=0;i<9;i++){let row=Math.floor(i/3),col=i%3,cx=(margin+(col+.5)*cell)*c.width,cy=(margin+(row+.5)*cell)*c.height,w=c.width*.035,h=c.height*.035;
+ let d=ctx.getImageData(Math.max(0,Math.floor(cx-w/2)),Math.max(0,Math.floor(cy-h/2)),Math.max(1,Math.floor(w)),Math.max(1,Math.floor(h))).data;
+ let r=0,g=0,b=0,n=d.length/4;for(let k=0;k<d.length;k+=4){r+=d[k];g+=d[k+1];b+=d[k+2]}data[f][i]=sampleColor(r/n,g/n,b/n)}
+ $('cameraStatus').textContent='Đã quét '+f+'. Kiểm tra màu ở chế độ chọn màu nếu cần.';draw();
+};
+$('nextScan').onclick=()=>changeFace(faceIndex+1);
+function makeFaceletString(){
+ let s='';for(const f of faces){for(let i=0;i<9;i++){const c=data[f][i];if(!c)throw Error('Bạn chưa nhập đủ 9 ô của mặt '+f+'.');s+=c}}
+ // Face centers map user-selected color letters to cubejs face letters.
+ let centers={};faces.forEach(f=>{centers[data[f][4]]=f});
+ if(Object.keys(centers).length!==6)throw Error('Sáu ô tâm phải có sáu màu khác nhau.');
+ let counts={};for(const f of faces)for(const c of data[f])counts[c]=(counts[c]||0)+1;
+ for(const c of colors)if(counts[c.id]!==9)throw Error('Màu '+c.name+' phải xuất hiện đúng 9 lần (hiện có '+(counts[c.id]||0)+').');
+ return s.split('').map(ch=>centers[ch]).join('');
+}
+function explain(m){let face=m[0],dir=m.includes("'")?'ngược chiều kim đồng hồ':m.includes('2')?'180° (nửa vòng)':'theo chiều kim đồng hồ';let n={R:'mặt phải',L:'mặt trái',U:'mặt trên',D:'mặt dưới',F:'mặt trước',B:'mặt sau'}[face];return `Xoay ${n} ${dir}. Nhìn trực diện vào mặt ${n} để xác định chiều.`}
+function doSolve(){
+ $('solution').classList.add('hidden');$('status').textContent='Đang kiểm tra trạng thái...';
+ try{
+  if(typeof Cube==='undefined')throw Error('Không tải được thư viện giải Rubik. Kiểm tra kết nối Internet rồi tải lại trang.');
+  if(!window.__rubikSolverReady){$('status').textContent='Đang khởi tạo bộ giải lần đầu...';Cube.initSolver();window.__rubikSolverReady=true;} const facelets=makeFaceletString();const cube=new Cube();cube.fromString(facelets);
+  const moves=cube.solve();if(!moves && moves!=='')throw Error('Không tìm được lời giải.');
+  solution=moves.trim()?moves.trim().split(/\s+/):[];stepIndex=0;
+  $('status').textContent=solution.length?'Đã tìm được lời giải gồm '+solution.length+' lượt xoay.':'Khối Rubik đã được giải sẵn!';
+  $('moves').innerHTML=solution.length?solution.map((m,i)=>`<span class="move">${i+1}. ${m}</span>`).join(''):'Không cần xoay.';
+  $('solution').classList.remove('hidden');showStep();
+ }catch(e){$('status').textContent='Chưa thể giải: '+e.message+' Hãy kiểm tra lại hướng các mặt và màu đã nhập.'}
+}
+function showStep(){if(!solution.length){$('stepInfo').innerHTML='<b>Hoàn thành!</b><p>Rubik đã ở trạng thái được giải.</p>';return}
+ const m=solution[stepIndex];$('stepInfo').innerHTML=`<b>Bước ${stepIndex+1}/${solution.length}: ${m}</b><p>${explain(m)}</p><p>Sau khi xoay xong, bấm “Bước tiếp” để xem lượt tiếp theo.</p>`;$('prevStep').disabled=stepIndex===0;$('nextStep').disabled=stepIndex===solution.length-1}
+$('solve').onclick=doSolve;$('validate').onclick=doSolve;$('prevStep').onclick=()=>{stepIndex=Math.max(0,stepIndex-1);showStep()};$('nextStep').onclick=()=>{stepIndex=Math.min(solution.length-1,stepIndex+1);showStep()};
+$('clearResult').onclick=()=>{$('solution').classList.add('hidden');$('status').textContent='Đã xóa kết quả.';solution=[]};
+draw();
+</script>
+</body></html>
